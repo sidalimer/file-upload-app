@@ -1,0 +1,47 @@
+# Pipeline Azure pour le déploiement de l'application
+
+trigger:
+- main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  imageName: 'upload-app'
+  containerRegistry: 'votre-registry.azurecr.io'
+  containerRegistryServiceConnection: 'votre-azurecr-connection'
+  imageRepository: 'upload-app'
+  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+  tag: '$(Build.BuildId)'
+
+stages:
+- stage: Build
+  displayName: Build and push stage
+  jobs:
+  - job: Build
+    displayName: Build job
+    steps:
+    - task: Docker@2
+      displayName: Build and push an image to container registry
+      inputs:
+        command: buildAndPush
+        repository: $(imageRepository)
+        dockerfile: $(dockerfilePath)
+        containerRegistry: $(containerRegistryServiceConnection)
+        tags: |
+          $(tag)
+          latest
+
+- stage: Deploy
+  displayName: Deploy to Azure Web App
+  dependsOn: Build
+  jobs:
+  - job: Deploy
+    displayName: Deploy job
+    steps:
+    - task: AzureWebAppContainer@1
+      displayName: 'Azure Web App for Container'
+      inputs:
+        azureSubscription: 'votre-subscription-azure'
+        appName: 'votre-app-upload'
+        containers: '$(containerRegistry)/$(imageRepository):$(tag)'
